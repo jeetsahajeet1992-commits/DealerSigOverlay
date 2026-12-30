@@ -3,60 +3,143 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>DealerSig Wheel Tracker</title>
+<title>DealerSig Pro Overlay</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-  body { background: #0b0e14; color: #fff; padding: 8px; }
-  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-  .badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  html, body { height: 100%; background: transparent; color: #fff; overflow-y: auto; }
+  #app { background: rgba(11, 14, 20, 0.94); border: 1px solid #334155; border-radius: 10px; padding: 7px; min-height: 100%; }
+
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 5px; }
+  .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
   .wait { background: #f59e0b; color: #000; }
   .play { background: #10b981; color: #000; }
-  .btns { display: flex; gap: 6px; }
-  .act { background: #334155; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; }
-  .history { display: flex; gap: 4px; overflow-x: auto; min-height: 30px; padding: 4px 0; border-bottom: 1px solid #1f2937; margin-bottom: 6px; }
-  .pill { min-width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .skip { background: #ef4444; color: #fff; }
+  .btns { display: flex; gap: 4px; }
+  .act { background: #334155; color: #fff; border: none; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; }
+  .act:active { opacity: 0.7; }
+  .sw-btn { background: #0284c7; color: #fff; }
+  .sw-btn.active { background: #a855f7; }
+
+  .ctrl-row { display: flex; align-items: center; gap: 6px; background: #111827; border: 1px solid #1f2937; border-radius: 6px; padding: 4px 7px; margin-bottom: 5px; font-size: 10px; color: #cbd5e1; }
+  .ctrl-row input[type=range] { flex: 1; accent-color: #38bdf8; }
+
+  .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 5px; }
+  .stat-card { background: #111827; border: 1px solid #1f2937; border-radius: 6px; padding: 4px 2px; text-align: center; }
+  .stat-label { font-size: 9px; color: #94a3b8; font-weight: 700; }
+  .stat-val { font-size: 12px; font-weight: 800; margin-top: 1px; }
+  .c-pass { color: #22c55e; }
+  .c-fail { color: #ef4444; }
+  .c-acc { color: #38bdf8; }
+  .c-str { color: #facc15; }
+
+  .wl-row { display: flex; gap: 3px; overflow-x: auto; align-items: center; min-height: 22px; margin-bottom: 5px; }
+  .wl-tag { font-size: 9px; color: #94a3b8; font-weight: 700; margin-right: 3px; }
+  .wl { min-width: 19px; height: 19px; border-radius: 4px; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .wl-w { background: #16a34a; color: #fff; }
+  .wl-l { background: #dc2626; color: #fff; }
+
+  .history { display: flex; gap: 4px; overflow-x: auto; min-height: 26px; padding: 2px 0 4px; border-bottom: 1px solid #1f2937; margin-bottom: 5px; }
+  .pill { min-width: 24px; height: 24px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }
   .red { background: #dc2626; }
   .black { background: #1e293b; border: 1px solid #64748b; }
   .green { background: #16a34a; }
-  .pred-box { background: #111827; border: 1px solid #38bdf8; border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
-  .pred-title { font-size: 10px; color: #38bdf8; font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; }
-  .targets { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-  .t-pill { min-width: 30px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
-  .t-main { box-shadow: 0 0 0 2px #facc15; transform: scale(1.08); }
-  .info { font-size: 10px; color: #94a3b8; margin-top: 4px; }
-  .grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+
+  .pred-box { background: #111827; border: 1px solid #38bdf8; border-radius: 8px; padding: 6px; margin-bottom: 5px; }
+  .pred-box.is-play { border-color: #10b981; }
+  .pred-box.is-skip { border-color: #ef4444; }
+  .pred-head { display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #38bdf8; font-weight: 700; margin-bottom: 4px; }
+  .top-bet { background: #1e293b; border: 1px solid #475569; border-radius: 5px; padding: 2px 6px; font-size: 10px; font-weight: 800; color: #facc15; }
+
+  .n-ctrl { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; }
+  .n-label { font-size: 10px; color: #e2e8f0; font-weight: 700; flex: 1; }
+  .n-btn { background: #0284c7; color: #fff; border: none; border-radius: 5px; width: 26px; height: 22px; font-size: 13px; font-weight: 800; }
+  .preset { background: #334155; color: #fff; border: none; border-radius: 5px; padding: 3px 6px; font-size: 10px; font-weight: 700; }
+
+  .targets { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; min-height: 28px; }
+  .t-pill { min-width: 24px; height: 24px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; }
+  .t-main { box-shadow: 0 0 0 2px #facc15; transform: scale(1.1); z-index: 2; }
+  .reason { font-size: 10px; font-weight: 700; margin-top: 4px; }
+  .info { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+
+  .chart-box { background: #0f172a; border: 1px solid #1f2937; border-radius: 8px; padding: 5px; margin-bottom: 5px; }
+  .chart-head { display: flex; justify-content: space-between; font-size: 9px; color: #94a3b8; font-weight: 700; margin-bottom: 3px; }
+  .chart-area { position: relative; height: 64px; background: #020617; border-radius: 4px; overflow: hidden; border: 1px solid #1e293b; }
+  .green-zone { position: absolute; left: 0; right: 0; background: rgba(16, 185, 129, 0.16); border-top: 1px dashed rgba(16, 185, 129, 0.5); border-bottom: 1px dashed rgba(16, 185, 129, 0.5); }
+  .avg-line { position: absolute; left: 0; right: 0; height: 1px; background: #38bdf8; opacity: 0.7; }
+  .dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%); }
+  .dot-in { background: #22c55e; }
+  .dot-out { background: #ef4444; }
+
+  .grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; padding-bottom: 8px; }
   .num { border: none; border-radius: 4px; color: #fff; font-size: 11px; font-weight: 700; padding: 6px 0; text-align: center; }
   .num:active { opacity: 0.6; }
 </style>
 </head>
 <body>
+<div id="app">
   <div class="top">
-    <span id="status" class="badge wait">WAIT (0 Spins)</span>
+    <span id="status" class="badge wait">WAIT (0/3)</span>
     <div class="btns">
+      <button class="act sw-btn" id="swBtn" onclick="toggleSwitch()">Switch Side</button>
       <button class="act" onclick="undo()">Undo</button>
       <button class="act" onclick="clearAll()">Clear</button>
     </div>
   </div>
 
+  <div class="ctrl-row">
+    <span>See-through</span>
+    <input type="range" id="opSlider" min="30" max="100" value="94" oninput="setOpacity(this.value)">
+    <span id="opVal">94%</span>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-card"><div class="stat-label">PASS</div><div class="stat-val c-pass" id="sPass">0</div></div>
+    <div class="stat-card"><div class="stat-label">FAIL</div><div class="stat-val c-fail" id="sFail">0</div></div>
+    <div class="stat-card"><div class="stat-label">RATE</div><div class="stat-val c-acc" id="sAcc">0%</div></div>
+    <div class="stat-card"><div class="stat-label">STREAK</div><div class="stat-val c-str" id="sStr">-</div></div>
+  </div>
+
+  <div class="wl-row" id="wlRow"><span class="wl-tag">W/L:</span></div>
   <div class="history" id="history"></div>
 
-  <div class="pred-box">
-    <div class="pred-title">
-      <span>🎯 NEXT TARGET (±2 Neighbors)</span>
-      <span id="dir">Dir: -</span>
+  <div class="pred-box" id="predBox">
+    <div class="pred-head">
+      <span id="tTitle">🎯 TARGET (±9 • 19 Nums)</span>
+      <span class="top-bet" id="topBet">TOP: -</span>
     </div>
-    <div class="targets" id="targets">
-      <span style="font-size:11px;color:#64748b;">Need 3 spins to track wheel distance</span>
+    <div class="n-ctrl">
+      <span class="n-label" id="nLabel">Avg X: - | Dir: -</span>
+      <button class="preset" onclick="setNeighbors(7)">7N</button>
+      <button class="preset" onclick="setNeighbors(9)">9N</button>
+      <button class="n-btn" onclick="changeNeighbors(-1)">-</button>
+      <button class="n-btn" onclick="changeNeighbors(1)">+</button>
     </div>
-    <div class="info" id="info">Last: - | Avg Shift: -</div>
+    <div class="targets" id="targets"><span style="font-size:10px;color:#64748b;">Need 3 spins to track travel</span></div>
+    <div class="reason" id="reason" style="color:#f59e0b;">Waiting for spins...</div>
+    <div class="info" id="info">Last: - | Travel: - | Zone: 0/0</div>
+  </div>
+
+  <div class="chart-box">
+    <div class="chart-head">
+      <span>TRAVEL CHART (Green Zone: Avg ±7)</span>
+      <span id="zoneTxt">0/0 In Zone</span>
+    </div>
+    <div class="chart-area" id="chartArea">
+      <div class="green-zone" id="greenZone" style="top:30%;height:40%;"></div>
+      <div class="avg-line" id="avgLine" style="top:50%;"></div>
+    </div>
   </div>
 
   <div class="grid" id="grid"></div>
+</div>
 
 <script>
   const WHEEL = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
   const REDS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+
   let spins = [];
+  let neighborCount = 9; // Default 9 neighbors (19 numbers) per video
+  let switchSide = false;
 
   function colorOf(n) {
     if (n === 0) return 'green';
@@ -72,10 +155,31 @@
     return Math.abs(cw) <= Math.abs(ccw) ? cw : ccw;
   }
 
+  function setOpacity(val) {
+    document.getElementById('opVal').textContent = val + '%';
+    document.getElementById('app').style.background = `rgba(11, 14, 20, ${val / 100})`;
+  }
+
+  function toggleSwitch() {
+    switchSide = !switchSide;
+    document.getElementById('swBtn').classList.toggle('active', switchSide);
+    render();
+  }
+
+  function setNeighbors(n) {
+    neighborCount = Math.max(0, Math.min(9, n));
+    render();
+  }
+
+  function changeNeighbors(delta) {
+    neighborCount = Math.max(0, Math.min(9, neighborCount + delta));
+    render();
+  }
+
   function addSpin(n) {
     if (typeof n !== 'number' || isNaN(n) || n < 0 || n > 36) return;
     spins.unshift(n);
-    if (spins.length > 30) spins.pop();
+    if (spins.length > 50) spins.pop();
     render();
   }
 
@@ -86,53 +190,172 @@
 
   function clearAll() {
     spins = [];
+    switchSide = false;
+    document.getElementById('swBtn').classList.remove('active');
     render();
+  }
+
+  function computePrediction(chrono, nCount, flipSide) {
+    if (chrono.length < 3) {
+      return { signal: 'WAIT', targets: [], center: null, avgTravel: 0, lastTravel: 0, inZone: 0, totalDots: 0, travels: [], topBet: '-' };
+    }
+    const maxT = Math.min(chrono.length - 1, 10);
+    const travels = [];
+    for (let i = chrono.length - maxT; i < chrono.length; i++) {
+      travels.push(wheelDist(chrono[i - 1], chrono[i]));
+    }
+    const lastTravel = travels[travels.length - 1];
+    const sum = travels.reduce((a, b) => a + b, 0);
+    let avgTravel = Math.round(sum / travels.length);
+    if (flipSide) avgTravel = -avgTravel;
+
+    // Green zone: average ke ±7 ke andar
+    const baseAvg = Math.round(sum / travels.length);
+    const inZone = travels.filter(t => Math.abs(t - baseAvg) <= 7).length;
+
+    const lastIdx = WHEEL.indexOf(chrono[chrono.length - 1]);
+    const centerIdx = (lastIdx + avgTravel + 370) % 37;
+    const targets = [];
+    for (let off = -nCount; off <= nCount; off++) {
+      targets.push(WHEEL[(centerIdx + off + 370) % 37]);
+    }
+
+    // Top Over / Top Under (compare last travel to average)
+    const topBet = lastTravel > baseAvg ? 'TOP OVER' : (lastTravel < baseAvg ? 'TOP UNDER' : 'ON LINE');
+
+    // Dead zone check (dots near 0)
+    const nearZero = travels.slice(-4).filter(t => Math.abs(t) <= 2).length;
+    let signal = 'PLAY';
+    let reason = `In rhythm (${inZone}/${travels.length} green)`;
+
+    if (nearZero >= 3) {
+      signal = 'SKIP';
+      reason = 'Dead Zone near 0 — SKIP';
+    } else if (travels.length >= 6 && inZone < Math.ceil(travels.length * 0.7)) {
+      signal = 'SKIP';
+      reason = `Chaos (${inZone}/${travels.length} in zone) — SKIP`;
+    }
+
+    return { signal, reason, targets, center: WHEEL[centerIdx], avgTravel, baseAvg, lastTravel, inZone, totalDots: travels.length, travels, topBet };
+  }
+
+  function computeStats(nCount, flipSide) {
+    const chrono = [...spins].reverse();
+    let pass = 0, fail = 0, recentFails = 0;
+    let wl = [];
+    let streakType = '', streakLen = 0;
+
+    for (let i = 3; i < chrono.length; i++) {
+      const prev = chrono.slice(0, i);
+      const pred = computePrediction(prev, nCount, flipSide);
+      if (!pred.targets.length) continue;
+      if (pred.targets.includes(chrono[i])) {
+        pass++;
+        recentFails = 0;
+        wl.unshift('W');
+        if (streakType === 'W') streakLen++;
+        else { streakType = 'W'; streakLen = 1; }
+      } else {
+        fail++;
+        recentFails++;
+        wl.unshift('L');
+        if (streakType === 'L') streakLen++;
+        else { streakType = 'L'; streakLen = 1; }
+      }
+    }
+    return { pass, fail, recentFails, wl: wl.slice(0, 12), streakType, streakLen };
+  }
+
+  function drawChart(travels, baseAvg) {
+    const area = document.getElementById('chartArea');
+    area.querySelectorAll('.dot').forEach(d => d.remove());
+
+    // Map -18..+18 to 95%..5%
+    const yPct = (v) => 50 - (Math.max(-18, Math.min(18, v)) / 18) * 44;
+
+    const zTop = yPct(baseAvg + 7);
+    const zBot = yPct(baseAvg - 7);
+    const gz = document.getElementById('greenZone');
+    gz.style.top = `${Math.max(0, zTop)}%`;
+    gz.style.height = `${Math.min(100, zBot - zTop)}%`;
+
+    document.getElementById('avgLine').style.top = `${yPct(baseAvg)}%`;
+
+    travels.forEach((t, idx) => {
+      const dot = document.createElement('div');
+      const ok = Math.abs(t - baseAvg) <= 7;
+      dot.className = `dot ${ok ? 'dot-in' : 'dot-out'}`;
+      const left = travels.length === 1 ? 50 : 8 + (idx / (travels.length - 1)) * 84;
+      dot.style.left = `${left}%`;
+      dot.style.top = `${yPct(t)}%`;
+      area.appendChild(dot);
+    });
   }
 
   function render() {
     document.getElementById('history').innerHTML = spins.map(n => `<div class="pill ${colorOf(n)}">${n}</div>`).join('');
 
-    const st = document.getElementById('status');
-    const targetsEl = document.getElementById('targets');
-    const dirEl = document.getElementById('dir');
-    const infoEl = document.getElementById('info');
+    const totalNums = neighborCount * 2 + 1;
+    document.getElementById('tTitle').textContent = `🎯 TARGET (±${neighborCount} • ${totalNums} Nums)`;
 
-    if (spins.length < 3) {
+    const stats = computeStats(neighborCount, switchSide);
+    const total = stats.pass + stats.fail;
+    const acc = total > 0 ? Math.round((stats.pass / total) * 100) : 0;
+
+    document.getElementById('sPass').textContent = stats.pass;
+    document.getElementById('sFail').textContent = stats.fail;
+    document.getElementById('sAcc').textContent = `${acc}%`;
+    document.getElementById('sStr').textContent = stats.streakLen ? `${stats.streakType}${stats.streakLen}` : '-';
+
+    document.getElementById('wlRow').innerHTML = '<span class="wl-tag">W/L:</span>' + stats.wl.map(x => `<div class="wl ${x === 'W' ? 'wl-w' : 'wl-l'}">${x}</div>`).join('');
+
+    const chrono = [...spins].reverse();
+    const pred = computePrediction(chrono, neighborCount, switchSide);
+
+    const st = document.getElementById('status');
+    const predBox = document.getElementById('predBox');
+    const reasonEl = document.getElementById('reason');
+
+    if (pred.signal === 'WAIT') {
       st.className = 'badge wait';
-      st.textContent = `WAIT (${spins.length} Spins)`;
-      targetsEl.innerHTML = `<span style="font-size:11px;color:#64748b;">Enter ${3 - spins.length} more spin(s)</span>`;
-      dirEl.textContent = 'Dir: -';
-      infoEl.textContent = `Last: ${spins.length ? spins[0] : '-'} | Avg Shift: -`;
+      st.textContent = `WAIT (${spins.length}/3)`;
+      predBox.className = 'pred-box';
+      document.getElementById('targets').innerHTML = `<span style="font-size:10px;color:#64748b;">Enter ${3 - spins.length} more spin(s)</span>`;
+      document.getElementById('topBet').textContent = 'TOP: -';
+      document.getElementById('nLabel').textContent = 'Avg X: - | Dir: -';
+      document.getElementById('info').textContent = `Last: ${spins.length ? spins[0] : '-'} | Travel: - | Zone: 0/0`;
+      document.getElementById('zoneTxt').textContent = '0/0 In Zone';
+      reasonEl.textContent = 'Waiting for 3 spins to calculate rhythm';
+      reasonEl.style.color = '#f59e0b';
+      drawChart([], 0);
       return;
     }
 
-    st.className = 'badge play';
-    st.textContent = `TRACKING (${spins.length})`;
-
-    // Last 5 shifts tak ka average shortest wheel distance
-    const count = Math.min(spins.length - 1, 5);
-    let sum = 0;
-    let lastShift = 0;
-    for (let i = 0; i < count; i++) {
-      const d = wheelDist(spins[i + 1], spins[i]);
-      if (i === 0) lastShift = d;
-      sum += d;
+    let finalSig = pred.signal;
+    let finalReason = pred.reason;
+    if (stats.recentFails >= 2) {
+      finalSig = 'SKIP';
+      finalReason = '2 Losses in a row (LL) — STOP / WATCH';
     }
-    const avgShift = Math.round(sum / count);
-    const dirLabel = avgShift >= 0 ? `CW +${avgShift}` : `CCW ${avgShift}`;
-    dirEl.textContent = `Avg: ${dirLabel}`;
 
-    const lastIdx = WHEEL.indexOf(spins[0]);
-    const centerIdx = (lastIdx + avgShift + 370) % 37;
-    const offsets = [-2, -1, 0, 1, 2];
+    st.className = `badge ${finalSig === 'PLAY' ? 'play' : 'skip'}`;
+    st.textContent = `${finalSig} (${spins.length})`;
+    predBox.className = `pred-box ${finalSig === 'PLAY' ? 'is-play' : 'is-skip'}`;
+    reasonEl.textContent = finalReason;
+    reasonEl.style.color = finalSig === 'PLAY' ? '#10b981' : '#ef4444';
 
-    targetsEl.innerHTML = offsets.map(off => {
-      const num = WHEEL[(centerIdx + off + 370) % 37];
-      const cls = off === 0 ? 't-pill t-main' : 't-pill';
+    const dir = pred.avgTravel >= 0 ? `CW +${pred.avgTravel}` : `CCW ${pred.avgTravel}`;
+    document.getElementById('nLabel').textContent = `Avg X: ${Math.abs(pred.avgTravel)} | Dir: ${dir}`;
+    document.getElementById('topBet').textContent = pred.topBet;
+    document.getElementById('zoneTxt').textContent = `${pred.inZone}/${pred.totalDots} In Zone`;
+    document.getElementById('info').textContent = `Last: ${spins[0]} | Travel: ${pred.lastTravel >= 0 ? '+' : ''}${pred.lastTravel} | ★${pred.center}`;
+
+    document.getElementById('targets').innerHTML = pred.targets.map(num => {
+      const cls = num === pred.center ? 't-pill t-main' : 't-pill';
       return `<div class="${cls} ${colorOf(num)}">${num}</div>`;
     }).join('');
 
-    infoEl.textContent = `Last: ${spins[0]} | Last Shift: ${lastShift >= 0 ? '+' : ''}${lastShift} | Target: ★${WHEEL[centerIdx]}`;
+    drawChart(pred.travels, pred.baseAvg);
   }
 
   const g = document.getElementById('grid');
