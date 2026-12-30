@@ -2,35 +2,91 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>DealerSig Overlay</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
-  body { background: rgba(11, 14, 20, 0.92); color: #fff; padding: 10px; border-radius: 14px; border: 1px solid #1f2937; }
-  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-  .title { font-size: 13px; font-weight: 700; color: #38bdf8; }
-  .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
-  .play { background: #10b981; color: #052e16; }
-  .wait { background: #f59e0b; color: #451a03; }
+  body { background: #0b0e14; color: #fff; padding: 8px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .wait { background: #f59e0b; color: #000; }
+  .play { background: #10b981; color: #000; }
   .skip { background: #ef4444; color: #fff; }
-  .row { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; }
-  .pill { min-width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: #1e293b; border: 1px solid #334155; }
-  .pill.red { background: #dc2626; border-color: #f87171; }
-  .pill.black { background: #0f172a; border-color: #475569; }
-  .pill.green { background: #16a34a; border-color: #4ade80; }
+  .btns { display: flex; gap: 6px; }
+  .act { background: #334155; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; }
+  .history { display: flex; gap: 4px; overflow-x: auto; min-height: 30px; padding: 4px 0; border-bottom: 1px solid #1f2937; margin-bottom: 6px; }
+  .pill { min-width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .red { background: #dc2626; }
+  .black { background: #1e293b; border: 1px solid #64748b; }
+  .green { background: #16a34a; }
+  .grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+  .num { border: none; border-radius: 4px; color: #fff; font-size: 11px; font-weight: 700; padding: 6px 0; text-align: center; }
+  .num:active { opacity: 0.6; }
+  .info { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
 </style>
 </head>
 <body>
-  <div class="header">
-    <span class="title">DealerSig • Shortest Path</span>
-    <span id="status" class="badge wait">WAIT</span>
+  <div class="top">
+    <span id="status" class="badge wait">WAIT (0 Spins)</span>
+    <div class="btns">
+      <button class="act" onclick="undo()">Undo</button>
+      <button class="act" onclick="clearAll()">Clear</button>
+    </div>
   </div>
-  <div class="row" id="history">
-    <div class="pill green">0</div>
-    <div class="pill red">32</div>
-    <div class="pill black">15</div>
-    <div class="pill red">19</div>
-    <div class="pill black">4</div>
-  </div>
+  <div class="history" id="history"></div>
+  <div class="info" id="info">Tap a number to record spin</div>
+  <div class="grid" id="grid"></div>
+
+<script>
+  const REDS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+  let spins = [];
+
+  function colorOf(n) {
+    if (n === 0) return 'green';
+    return REDS.has(n) ? 'red' : 'black';
+  }
+
+  function addSpin(n) {
+    spins.unshift(n);
+    if (spins.length > 30) spins.pop();
+    render();
+  }
+
+  function undo() {
+    spins.shift();
+    render();
+  }
+
+  function clearAll() {
+    spins = [];
+    render();
+  }
+
+  function render() {
+    const h = document.getElementById('history');
+    h.innerHTML = spins.map(n => `<div class="pill ${colorOf(n)}">${n}</div>`).join('');
+
+    const st = document.getElementById('status');
+    const info = document.getElementById('info');
+    if (spins.length < 3) {
+      st.className = 'badge wait';
+      st.textContent = `WAIT (${spins.length} Spins)`;
+      info.textContent = `Last: ${spins.length ? spins[0] : '-'} | Enter ${3 - spins.length} more`;
+    } else {
+      st.className = 'badge play';
+      st.textContent = `ACTIVE (${spins.length})`;
+      info.textContent = `Last: ${spins[0]} | Prev: ${spins[1]} | Ready`;
+    }
+  }
+
+  const g = document.getElementById('grid');
+  for (let i = 0; i <= 36; i++) {
+    const b = document.createElement('button');
+    b.className = `num ${colorOf(i)}`;
+    b.textContent = i;
+    b.onclick = () => addSpin(i);
+    g.appendChild(b);
+  }
+</script>
 </body>
 </html>
