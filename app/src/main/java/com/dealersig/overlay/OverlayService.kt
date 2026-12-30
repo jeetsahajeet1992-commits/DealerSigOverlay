@@ -52,6 +52,7 @@ class OverlayService : Service() {
     private var screenWidth = 1080
     private var screenHeight = 2400
     private var screenDensity = 420
+    private var currentHeight = 1050
 
     private var initialX = 0
     private var initialY = 0
@@ -67,7 +68,6 @@ class OverlayService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .build()
 
-        // Android 14+ ke liye mediaProjection type dena zaroori hai
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -99,16 +99,13 @@ class OverlayService : Service() {
             try {
                 val mpManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 mediaProjection = mpManager.getMediaProjection(resultCode, data)
-                // Android 14+ ke liye callback register karna zaroori hai
                 mediaProjection?.registerCallback(object : MediaProjection.Callback() {
                     override fun onStop() {
                         handler.post { stopSelf() }
                     }
                 }, handler)
                 startScreenCapture()
-            } catch (_: Exception) {
-                // Capture fail ho tab bhi overlay chalta rahega (manual entry ke liye)
-            }
+            } catch (_: Exception) {}
         }
 
         return START_STICKY
@@ -134,26 +131,40 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = 180
+            y = 120
         }
 
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xE60B0E14.toInt())
+            setBackgroundColor(0x00000000)
         }
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(24, 14, 24, 14)
-            setBackgroundColor(0xFF1E293B.toInt())
+            setPadding(20, 12, 20, 12)
+            setBackgroundColor(0xE61E293B.toInt())
             gravity = Gravity.CENTER_VERTICAL
         }
 
         val dragTitle = TextView(this).apply {
-            text = "☰  DealerSig • Auto-Read"
+            text = "☰  DealerSig"
             setTextColor(0xFF38BDF8.toInt())
             textSize = 13f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val btnSmaller = TextView(this).apply {
+            text = "  H-  "
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 13f
+            setOnClickListener { changeHeight(-180) }
+        }
+
+        val btnBigger = TextView(this).apply {
+            text = "  H+  "
+            setTextColor(0xFF38BDF8.toInt())
+            textSize = 13f
+            setOnClickListener { changeHeight(180) }
         }
 
         val btnMin = TextView(this).apply {
@@ -196,13 +207,15 @@ class OverlayService : Service() {
         }
 
         topBar.addView(dragTitle)
+        topBar.addView(btnSmaller)
+        topBar.addView(btnBigger)
         topBar.addView(btnMin)
         topBar.addView(btnClose)
 
         webView = WebView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                620
+                currentHeight
             )
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -216,6 +229,17 @@ class OverlayService : Service() {
         container.addView(webView)
         windowManager.addView(container, params)
         isOverlayAdded = true
+    }
+
+    private fun changeHeight(delta: Int) {
+        if (isMinimized) return
+        val maxH = (screenHeight * 0.85).toInt()
+        currentHeight = (currentHeight + delta).coerceIn(480, maxH)
+        webView.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            currentHeight
+        )
+        windowManager.updateViewLayout(container, params)
     }
 
     private fun startScreenCapture() {
@@ -259,11 +283,9 @@ class OverlayService : Service() {
             )
             fullBitmap.copyPixelsFromBuffer(buffer)
 
-            val cropX = 0
-            val cropY = 0
             val cropW = (screenWidth * 0.14).toInt().coerceAtLeast(100).coerceAtMost(fullBitmap.width)
             val cropH = (screenHeight * 0.08).toInt().coerceAtLeast(100).coerceAtMost(fullBitmap.height)
-            val cropped = Bitmap.createBitmap(fullBitmap, cropX, cropY, cropW, cropH)
+            val cropped = Bitmap.createBitmap(fullBitmap, 0, 0, cropW, cropH)
             fullBitmap.recycle()
 
             val inputImage = InputImage.fromBitmap(cropped, 0)
