@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>DealerSig Overlay</title>
+<title>DealerSig Wheel Tracker</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
   body { background: #0b0e14; color: #fff; padding: 8px; }
@@ -11,7 +11,6 @@
   .badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
   .wait { background: #f59e0b; color: #000; }
   .play { background: #10b981; color: #000; }
-  .skip { background: #ef4444; color: #fff; }
   .btns { display: flex; gap: 6px; }
   .act { background: #334155; color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; }
   .history { display: flex; gap: 4px; overflow-x: auto; min-height: 30px; padding: 4px 0; border-bottom: 1px solid #1f2937; margin-bottom: 6px; }
@@ -19,10 +18,15 @@
   .red { background: #dc2626; }
   .black { background: #1e293b; border: 1px solid #64748b; }
   .green { background: #16a34a; }
+  .pred-box { background: #111827; border: 1px solid #38bdf8; border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+  .pred-title { font-size: 10px; color: #38bdf8; font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .targets { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .t-pill { min-width: 30px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
+  .t-main { box-shadow: 0 0 0 2px #facc15; transform: scale(1.08); }
+  .info { font-size: 10px; color: #94a3b8; margin-top: 4px; }
   .grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
   .num { border: none; border-radius: 4px; color: #fff; font-size: 11px; font-weight: 700; padding: 6px 0; text-align: center; }
   .num:active { opacity: 0.6; }
-  .info { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -33,11 +37,24 @@
       <button class="act" onclick="clearAll()">Clear</button>
     </div>
   </div>
+
   <div class="history" id="history"></div>
-  <div class="info" id="info">Tap a number to record spin</div>
+
+  <div class="pred-box">
+    <div class="pred-title">
+      <span>🎯 NEXT TARGET (±2 Neighbors)</span>
+      <span id="dir">Dir: -</span>
+    </div>
+    <div class="targets" id="targets">
+      <span style="font-size:11px;color:#64748b;">Need 3 spins to track wheel distance</span>
+    </div>
+    <div class="info" id="info">Last: - | Avg Shift: -</div>
+  </div>
+
   <div class="grid" id="grid"></div>
 
 <script>
+  const WHEEL = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
   const REDS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
   let spins = [];
 
@@ -46,7 +63,17 @@
     return REDS.has(n) ? 'red' : 'black';
   }
 
+  function wheelDist(fromNum, toNum) {
+    const i1 = WHEEL.indexOf(fromNum);
+    const i2 = WHEEL.indexOf(toNum);
+    if (i1 === -1 || i2 === -1) return 0;
+    let cw = (i2 - i1 + 37) % 37;
+    let ccw = cw - 37;
+    return Math.abs(cw) <= Math.abs(ccw) ? cw : ccw;
+  }
+
   function addSpin(n) {
+    if (typeof n !== 'number' || isNaN(n) || n < 0 || n > 36) return;
     spins.unshift(n);
     if (spins.length > 30) spins.pop();
     render();
@@ -63,20 +90,49 @@
   }
 
   function render() {
-    const h = document.getElementById('history');
-    h.innerHTML = spins.map(n => `<div class="pill ${colorOf(n)}">${n}</div>`).join('');
+    document.getElementById('history').innerHTML = spins.map(n => `<div class="pill ${colorOf(n)}">${n}</div>`).join('');
 
     const st = document.getElementById('status');
-    const info = document.getElementById('info');
+    const targetsEl = document.getElementById('targets');
+    const dirEl = document.getElementById('dir');
+    const infoEl = document.getElementById('info');
+
     if (spins.length < 3) {
       st.className = 'badge wait';
       st.textContent = `WAIT (${spins.length} Spins)`;
-      info.textContent = `Last: ${spins.length ? spins[0] : '-'} | Enter ${3 - spins.length} more`;
-    } else {
-      st.className = 'badge play';
-      st.textContent = `ACTIVE (${spins.length})`;
-      info.textContent = `Last: ${spins[0]} | Prev: ${spins[1]} | Ready`;
+      targetsEl.innerHTML = `<span style="font-size:11px;color:#64748b;">Enter ${3 - spins.length} more spin(s)</span>`;
+      dirEl.textContent = 'Dir: -';
+      infoEl.textContent = `Last: ${spins.length ? spins[0] : '-'} | Avg Shift: -`;
+      return;
     }
+
+    st.className = 'badge play';
+    st.textContent = `TRACKING (${spins.length})`;
+
+    // Last 5 shifts tak ka average shortest wheel distance
+    const count = Math.min(spins.length - 1, 5);
+    let sum = 0;
+    let lastShift = 0;
+    for (let i = 0; i < count; i++) {
+      const d = wheelDist(spins[i + 1], spins[i]);
+      if (i === 0) lastShift = d;
+      sum += d;
+    }
+    const avgShift = Math.round(sum / count);
+    const dirLabel = avgShift >= 0 ? `CW +${avgShift}` : `CCW ${avgShift}`;
+    dirEl.textContent = `Avg: ${dirLabel}`;
+
+    const lastIdx = WHEEL.indexOf(spins[0]);
+    const centerIdx = (lastIdx + avgShift + 370) % 37;
+    const offsets = [-2, -1, 0, 1, 2];
+
+    targetsEl.innerHTML = offsets.map(off => {
+      const num = WHEEL[(centerIdx + off + 370) % 37];
+      const cls = off === 0 ? 't-pill t-main' : 't-pill';
+      return `<div class="${cls} ${colorOf(num)}">${num}</div>`;
+    }).join('');
+
+    infoEl.textContent = `Last: ${spins[0]} | Last Shift: ${lastShift >= 0 ? '+' : ''}${lastShift} | Target: ★${WHEEL[centerIdx]}`;
   }
 
   const g = document.getElementById('grid');
