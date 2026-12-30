@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DealerSig Overlay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+  body { background: rgba(11, 14, 20, 0.92); color: #fff; padding: 10px; border-radius: 14px; border: 1px solid #1f2937; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .title { font-size: 13px; font-weight: 700; color: #38bdf8; }
+  .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .play { background: #10b981; color: #052e16; }
+  .wait { background: #f59e0b; color: #451a03; }
+  .skip { background: #ef4444; color: #fff; }
+  .row { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; }
+  .pill { min-width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: #1e293b; border: 1px solid #334155; }
+  .pill.red { background: #dc2626; border-color: #f87171; }
+  .pill.black { background: #0f172a; border-color: #475569; }
+  .pill.green { background: #16a34a; border-color: #4ade80; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <span class="title">DealerSig • Shortest Path</span>
+    <span id="status" class="badge wait">WAIT</span>
+  </div>
+  <div class="row" id="history">
+    <div class="pill green">0</div>
+    <div class="pill red">32</div>
+    <div class="pill black">15</div>
+    <div class="pill red">19</div>
+    <div class="pill black">4</div>
+  </div>
+</body>
+</html>
