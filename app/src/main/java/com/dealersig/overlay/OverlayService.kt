@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -47,6 +48,7 @@ class OverlayService : Service() {
 
     private var lastReadNumber: Int? = null
     private var isScanning = false
+    private var isOverlayAdded = false
     private var screenWidth = 1080
     private var screenHeight = 2400
     private var screenDensity = 420
@@ -58,6 +60,33 @@ class OverlayService : Service() {
     private var isMinimized = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        createNotificationChannel()
+        val notification: Notification = NotificationCompat.Builder(this, "overlay_channel")
+            .setContentTitle("DealerSig Auto-Read Active")
+            .setContentText("Reading Auto-Roulette numbers automatically")
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .build()
+
+        // Android 14+ ke liye mediaProjection type dena zaroori hai
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    1,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                )
+            } else {
+                startForeground(1, notification)
+            }
+        } catch (_: Exception) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
+        if (!isOverlayAdded) {
+            setupOverlayWindow()
+        }
+
         val resultCode = intent?.getIntExtra("RESULT_CODE", Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
         val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent?.getParcelableExtra("DATA", Intent::class.java)
@@ -67,23 +96,25 @@ class OverlayService : Service() {
         }
 
         if (resultCode == Activity.RESULT_OK && data != null && mediaProjection == null) {
-            val mpManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            mediaProjection = mpManager.getMediaProjection(resultCode, data)
-            startScreenCapture()
+            try {
+                val mpManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                mediaProjection = mpManager.getMediaProjection(resultCode, data)
+                // Android 14+ ke liye callback register karna zaroori hai
+                mediaProjection?.registerCallback(object : MediaProjection.Callback() {
+                    override fun onStop() {
+                        handler.post { stopSelf() }
+                    }
+                }, handler)
+                startScreenCapture()
+            } catch (_: Exception) {
+                // Capture fail ho tab bhi overlay chalta rahega (manual entry ke liye)
+            }
         }
+
         return START_STICKY
     }
 
-    override fun onCreate() {
-        super.onCreate()
-        createNotificationChannel()
-        val notification: Notification = NotificationCompat.Builder(this, "overlay_channel")
-            .setContentTitle("DealerSig Auto-Read Active")
-            .setContentText("Reading Auto-Roulette numbers automatically")
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .build()
-        startForeground(1, notification)
-
+    private fun setupOverlayWindow() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
@@ -184,6 +215,7 @@ class OverlayService : Service() {
         container.addView(topBar)
         container.addView(webView)
         windowManager.addView(container, params)
+        isOverlayAdded = true
     }
 
     private fun startScreenCapture() {
@@ -229,8 +261,8 @@ class OverlayService : Service() {
 
             val cropX = 0
             val cropY = 0
-            val cropW = (screenWidth * 0.14).toInt().coerceAtLeast(100)
-            val cropH = (screenHeight * 0.08).toInt().coerceAtLeast(100)
+            val cropW = (screenWidth * 0.14).toInt().coerceAtLeast(100).coerceAtMost(fullBitmap.width)
+            val cropH = (screenHeight * 0.08).toInt().coerceAtLeast(100).coerceAtMost(fullBitmap.height)
             val cropped = Bitmap.createBitmap(fullBitmap, cropX, cropY, cropW, cropH)
             fullBitmap.recycle()
 
@@ -284,7 +316,7 @@ class OverlayService : Service() {
         virtualDisplay?.release()
         imageReader?.close()
         mediaProjection?.stop()
-        if (::container.isInitialized) {
+        if (isOverlayAdded && ::container.isInitialized) {
             try {
                 windowManager.removeView(container)
             } catch (_: Exception) {}
